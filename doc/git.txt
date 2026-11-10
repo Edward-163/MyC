@@ -1,7 +1,8 @@
 官方仓 origin_o
 自己fork仓 origin
     目标分支(代码旧了就重新从官方仓fetch更新,我不建议把代码提交到此分支上)
-    以目标分支为基础,checkout -b出来的众多分支(我建议不同人,不同版本,不同时间点来命名新分支,且push时选择同步推送分支名到fork官方仓)
+    以目标分支为基础,checkout -b出来的众多分支(我建议不同版本,不同时间点,不同事情来命名新分支,且push时选择同步推送分支名到fork官方仓)
+    以往是一个dts命名"检出的新分支",但是某天分配给我就是修复三个r11的cve,显然用单一单号命名检出的新分支不合适,此时"修复r11cve"命名新分支就合适
 
 ---------------------------------
 git remote add origin_o https链接或者ssh链接 // remote2
@@ -68,7 +69,13 @@ git bisect reset // quit
 
 branch2 
 // -d 删除本地XXX分支
+   -vv verbose
 git branch -d XXX
+git branch -vv
+  0928        686f428 [origin/master: ahead 1] add qemu host upgrade script.
+* hyj         0aac862 [origin/hyj]  add qemu host upgrade script.
+[origin/master: ahead 1]：表示本地分支 0928 的上游是远程分支 origin/master。ahead 1 表示本地分支比上游分支多 1 个提交（本地有 1 个提交尚未推送到 origin/master）。没有 behind 则表示上游没有本地没有的提交。
+[origin/hyj]：表示本地分支 hyj 的上游是远程分支 origin/hyj，且本地分支与上游分支完全同步（既没有 ahead 也没有 behind）。所以方括号里只显示了上游名称，没有额外状态
 
 
 checkout2 
@@ -122,7 +129,7 @@ git diff > 0003.patch
 
 format-patch2
 // 前开后闭,注意中间有.. 注意中间有.. 注意中间有..
-git format-patch e4d14012cf3436f8c7f7306aa0bbd113effc7728~1..e4d14012cf3436f8c7f7306aa0bbd113effc7728 // 0001-virtiofs-add-vhost_user_fs-package.patch
+git format-patch 旧提交ID~1..新提交ID // 0001-旧提交.patch  0009-新提交
 git format-patch 35b1ce814ca6fea6a1207b4b935c55b229f3b6c3 –stdout          //--stdout输出到console查看,实践测试,不写第二个commitId,默认是HEAD
 git format-patch HEAD^       //生成(HEAD^,HEAD]之间的patch,也就是head指向的commitId的patch,一般来说也就是最近一次提交的patch
 git format-patch HEAD^^     //生成(HEAD^^,HEAD]之间的patch ,一般来说也就是最近2次提交的patch
@@ -137,6 +144,18 @@ git format-patch -1 commitId // 生成commitId单次提交文件
 git format-patch -9 commitId // 从commitId开始,连续9次提交文件,commitId它叫0009-XX.patch,最新的叫0001-XX.patch             ------------------------------
 git format-patch commitId~1 // (commitId~1,最近head]前开后闭                                      -------------这玩意实操价值不大,因为单mr内多提交,很容易流水线报错,纠错成本高
 git format-patch -1 // 不写默认最近一次提交
+
+patch文件内容
+举例:
+有一次r13的mr里面有15个提交,我先是合入到r11中,并且整好message格式.然后我基于r11format-patch了15个提交,准备往r12合入,但是r11,r12有细微行号差异
+比如我把r11的0001(部分内容如下)直接拿到r12上面git am会提示无法应用
+@@ -2562,6 +2562,13 @@ static ssize_t virtio_net_receive // 注意函数大部分情况不是在2562行
+    XXXXXX // XXX,也就是@@的下一行内容(空行也算)一定在2562行
+    @@ 表示一个差异块（hunk）开始。
+    -2562,6：在旧文件（修改前）中，从第 2562 行开始，连续 6 行。
+    +2562,13：在新文件（修改后）中，从第 2562 行开始，连续 13 行。
+答:
+需要老老实实找到r12代码仓,找到对应位置,修改patch@@后面的行号,是的r11的patch可以适配r12
 
 
 // 添加vhost_user_fs/src/lib.rs等文件中,git status只会显示未跟踪vhost_user_fs/   ,(从其它地方cp而来的文件不显示,天坑)

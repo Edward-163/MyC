@@ -6,7 +6,7 @@ legacyBios
     "老管家"(老技术快淘汰了) 上电后运行的第一个程序,保存在bios芯片中,它会去引导bootloader,检查硬件等,现实中bios是一种固化在主板上的固件,通常有芯片存储
     做什么?开机自检->初始化硬件->寻找系统->交接控制权       可能会被uefi取代"智能管家"
 uefi22
-    在 UEFI 时代，启动信息不再存储在硬盘的 MBR（主引导记录），而是存储在主板上的 NVRAM（非易失性随机存取存储器）芯片里
+    UEFI时代，启动信息不再存储在硬盘的 MBR（主引导记录），而是存储在主板上的 NVRAM（非易失性随机存取存储器）芯片里
     ls /sys/firmware/efi  // 如果能看到efivars目录,说明系统以uefi启动
     ls /boot/efi/EFI // 它不是判断依据,传统引导也有该目录
     /boot/grub2/grub.cfg                            legacyBios
@@ -343,6 +343,7 @@ chroot /sysroot /bin/bash // 还是报错没有bash,从外面拷贝一份到内�
 chmod22
 // -R 目录以及文件递归改
 chmod 777 -R /sys/fs/cgroup/cpu/hyjXX
+chmod 777 a.sh b.sh
 
 
 chown22
@@ -524,7 +525,7 @@ df2
 df -i // 列出分区inode使用情况,inode被用光了也可能报错no space left
 df -T // 打印fs类型
 
-
+---------------------------------
 dhclient22
 是实现了dhcp协议的著名客户端
 一般来说就是出网卡发包到pxe服务器上dhcpServer,获取ip,获取不到,最便捷的是先去dhcpServer抓包分析
@@ -538,7 +539,6 @@ dhclient -cf /etc/fssysal/dhclient.conf -V BPSClient eth0
 .conf内容如下
 send dhcp-client-identifier = hardware;
 send dhcp-lease-time 63072000
-
 
 DHCP22
 Dynamic Host Configuration Protocol，动态主机配置协议）网络管理协议，它自动为接入网络的设备分配IP，以及子网掩码、默认网关、DNS服务器等参数，让设备“即插即用”地接入网络，而无需手动配置
@@ -934,6 +934,11 @@ measure 是被动记录文件的完整性哈希，用于审计和证明。
 appraise评估 是主动强制检查文件的完整性，如果不通过则拒绝访问。
 
 
+inter process communication
+IPC进程间通信
+
+
+
 iostat2 
 // -t Print the time for each report displayed 每小段统计数据上方有一行时间戳
    -x display extended statistics
@@ -1207,6 +1212,11 @@ ldd /usr/lib/systemd/systemd                              举例,输出提示/us
 ln2
 // -s, --symbolic              make symbolic links instead of hard links
 ln -s target link_name
+// 让kernel-souce目录直接指向前者目标目录
+ln -s  /usr/src/kernels/linux-4.19.90-vhulk2207.2.0.h1231.eulerosv2r10/  kernel-source
+    注意:如果你创建了kernel-source目录,再执行上面,他会在kernel-source目录里面建个软链接,然后指向前者(显然这不是我预期的)
+    ├── kernel-source
+         └── linux-4.19.90-vhulk2207.2.0.h1231.eulerosv2r10 -> /usr/src/kernels/linux-4.19.90-vhulk2207.2.0.h1231.eulerosv2r10/
 
 
 lo2 
@@ -1428,6 +1438,8 @@ mkfs /dev/sda
 mkfs.ext4 /dev/sdb
 
 
+-------------------
+mod2
 modinfo2 modprobe2                         insmod2 rmmod2
 modinfo 读取的是模块文件（如 /lib/modules/$(uname -r)/kernel/.../XXX.ko）中的元数据，它只要求文件存在且格式正确，与模块是否加载无关
 modinfo ipmi_watchdog
@@ -1437,6 +1449,7 @@ modinfo ipmi_watchdog
    2. modprobe 命令会从 /etc/modprobe.conf 和 /etc/modprobe.d 目录中读取配置文件，以确定要加载的模块及其参数。而 insmod 命令则需要手动指定要加载的模块及其参数。
 modprobe ipmi_watchdog
 modprobe -r ipmi_watchdog
+
 depmod2
 主要作用是扫描内核模块文件，生成一个名为 modules.dep 的依赖列表文件，供 modprobe 命令在加载模块时自动处理依赖关系
 // -a probe all modules
@@ -1447,6 +1460,8 @@ depmod -a
     modprobe 是读操作：它负责“导航”，读取 modules.dep 来智能加载模块
 
 
+
+-----------------------------------
 mount2 
 // -o loop 选项时，mount 命令会自动找到一个可用的回环设备（如 /dev/loop0）。这个回环设备会将 XXX.iso 文件虚拟化为一个块设备。当你使用 mount命令挂载一个 .iso镜像文件 时，系统自动采用 loop设备来挂载它。这主要是因为ISO文件
 本身是一个普通文件，而非物理块设备（如硬盘分区），而 loop设备恰好是一种将文件虚拟成块设备的机制
@@ -1493,6 +1508,8 @@ netstat22  ss22
 有点过时 现在用ss命令
 打印网络连接、路由表、连接的数据统计、伪装连接以及广播域成员
 Proto Recv-Q  Send-Q  LocalAddress(本地地址和端口)     ForeignAddress(远程地址和端口)         State       PID/Program name
+   Local Address
+        就是“这个套接字绑定在宿主机的哪个 IP + 端口上”
    state       常见
        listen(服务端打开一socket进行监听，The socket is listening for incoming connections. 侦听来自客户端的连接请求)
        established  含义：连接已建立成功！双方可以正常传输数据
@@ -1504,9 +1521,37 @@ Proto Recv-Q  Send-Q  LocalAddress(本地地址和端口)     ForeignAddress(远
    -u   udp协议
 netstat -anlp |grep sshd
 
+场景
+正常虚拟机xml配置vnc如下
+    <graphics type='vnc' port='5900' autoport='yes' listen='172.28.0.2' keymap='en-us'>
+      <listen type='address' address='172.28.0.2'/>
+    </graphics>
+并且在其所在宿主机上敲命令如下
+netstat -anlp |grep 172.28.0.2:5900
+tcp        0      0 172.28.0.2:5900         0.0.0.0:*               LISTEN      1254869/qemu-kvm
+答:
+XML 配置层
+  <graphics type='vnc' port='5900' listen='172.28.0.2'/>
+        │
+        ▼  libvirt 翻译成 QEMU 命令行参数
+QEMU 启动参数
+  -vnc 172.28.0.2:1
+        │
+        ▼  QEMU 内部调用系统调用
+socket(AF_INET, SOCK_STREAM, 0)      → 创建一个 TCP 套接字
+bind(fd, 172.28.0.2:5900)            → 把本地地址绑定成 172.28.0.2:5900
+listen(fd, backlog)                  → 进入 LISTEN 状态，等待连接
+        │
+        ▼  内核中真实存在的对象
+监听套接字：协议=TCP, 本地=172.28.0.2:5900, 状态=LISTEN, 进程=qemu-kvm
+        │
+        ▼  netstat 读取内核信息
+tcp  0  0  172.28.0.2:5900  0.0.0.0:*  LISTEN  1254869/qemu-kvm
+
 ----------------------------------
 ss2
 socket statistic
+套接字是什么（抽象概念：IP + 端口 + 协议）
 // -u udp
    -a all sockets
    -m：显示套接字的内存使用详情（--memory）。这是核心参数，会输出当前占用的内存页数
@@ -1714,6 +1759,10 @@ cat /proc/mounts |grep root
 rootfs / rootfs rw 0 0
 /dev/mapper/cpsVG-rootfs / ext4 rw,relatime,i_version,stripe=64,data=ordered,data_err=abort 0 0
 fileSys 挂载点 fs类型如ext4 挂载选项 dump备份表示(0不备份,1备份) pass(FS检查顺序,0不检查,1第一个检查,n第n个检查)
+
+
+/proc/pid/maps
+/proc/pid/smaps
 
 
 pxe22
@@ -2439,6 +2488,7 @@ cat XX.txt |tail -9
 
 tar2 
 // -c compress压缩某个目录
+   -j bz2 bzip2格式
    -z 使用gzip,XXX.tar.gz的话,一般加个它    坑:如果用z,z写最前面
    -x extract抽取
    -f archive.tar：指定归档文件的名称
@@ -2824,6 +2874,19 @@ $：匹配行尾
 [abc]：匹配a、b或c
 (abc)：分组
 |：或操作
+
+
+vnc2 虚拟机vnc
+虚拟机和物理机不一样，你没有显示器直接插在它身上。你想看到它的画面、操作它的桌面，就需要一个“远程看屏幕”的协议，这就是 VNC。
+QEMU/KVM 启动虚拟机时，会顺便开一个 VNC 服务，相当于给这台虚拟机装了一个“远程显示器接口”。而 监听地址 就是告诉 QEMU：
+“这个远程显示器接口，你把它绑在哪个网络地址上？别人从哪条路能连进来？
+<graphics type='vnc' port='5901' listen='192.168.1.10'/>
+比喻：窗户只开在某一个具体网卡对应的墙上，只有通过那个 IP 才能连。
+谁能连：只有能访问 192.168.1.10 这个地址的人能连。
+适用场景：宿主机有多块网卡（比如一块内网、一块管理网），你只想让 VNC 走管理网，不暴露在内网上。
+坑：如果这个 IP 不属于本机（比如写错了、网卡没起来、IP 被改了），QEMU 就会报你之前看到的那个错：
+text
+Failed to bind socket: Cannot assign requested address
 
 
 watch22

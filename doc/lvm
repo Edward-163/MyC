@@ -57,6 +57,19 @@ cpsVG   1  15   0                         wz--n- 1.45t 1.30t
 lvm vgscan
 lvm vgs
 
+
+lvs2
+  LV                VG       Attr       LSize  Pool Origin Data%  Meta%  Move Log Cpy%Sync Convert
+  bak_rootfs        cpsVG    -wi-a----- 50.00g
+  log               cpsVG    -wi-ao---- 10.00g
+  rootfs            cpsVG    -wi-ao---- 50.00g
+问
+lvs报错WARNING: Ignoring duplicate config value: filter
+答
+他/etc/lvm/lvm.conf里面filter = XX存在两行,并且第二行对应的disk还不存在,注释掉后lvs恢复正常.
+
+
+
 lvscan2 
 ACTIVE '/dev/vg0/data' [1000.00 MB] inherit
 ACTIVE '/dev/vg1/web' [20.00 GB] inherit
