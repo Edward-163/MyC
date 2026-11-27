@@ -187,7 +187,7 @@ blkid22
    -s 指定标签名,举例如下UUID,PARTUUID都是标签名
 blkid
 /dev/mapper/cpsVG-rootfs: UUID="c2024c2f-e8be-4320-8039-385026730622" BLOCK_SIZE="4096" TYPE="ext4"
-/dev/sda3: UUID="IZXHoI-DQ7r-SLmE-yDK8-KKUm-Dy7Y-8ZGkB4" TYPE="LVM2_member" PARTLABEL="primary" PARTUUID="b3c1d6d2-a9dc-4915-96bb-a8e4ce615b0e" // 正常
+/dev/sda3: UUID="IZXHoI-DQ7r-SLmE-yDK8-KKUm-Dy7Y-8ZGkB4" TYPE="LVM2_member" PARTLABEL="primary" PARTUUID="XX" // 正常
 /dev/sdad: PARTLABEL="primary" PARTUUID="b3c1d6d2-a9dc-4915-96bb-a8e4ce615b0e" // 异常,盘信息缺失,没有uuid和type
 
 blkid /dev/sda // 以sda为例,常见叫法 磁盘设备 或者 分区
@@ -204,10 +204,10 @@ blkid -s PARTUUID卡住,正常不卡住输出如下
 答
 查看此进程的fd,发现其中一行打印如下
 4 -> /sys/devices/pci000:3a/0000:3a:01.0/usb1/1-2/1-1:1.0/host1/target1:0:0/1:0:0:0/block/sr0
-并且dmesg中存在src 报错io err
+并且dmesg中存在sr0 报错io err
 规避
 eject /dev/sr0      // 弹出光驱
-
+--------------------------------------
 
 blktrace22
 // -d dev
@@ -1280,12 +1280,20 @@ lsblk -f
     ├─sda1               vfat        FAT16          0970-B11C                               493.7M     1% /boot/efi
     ├─sda2               ext4        1.0            190672f2-5fa9-44fa-ac62-936363e60c39    322.4M    23% /boot
     └─sda3               LVM2_member LVM2 001       ZErbz4-Kd9N-w71E-ipgV-61PO-RRBW-W10AZx
-     ├─cpsVG-rootfs     ext4        1.0            8bc26473-577d-4e98-b186-9f57e3aee67c     44.7G     3% /
+     ├─cpsVG-rootfs      ext4        1.0            8bc26473-577d-4e98-b186-9f57e3aee67c     44.7G     3% /
     注意看/boot/efi  /boot  / 分别在sda123  -> 由 UEFI 规范、引导流程需求和分区管理最佳实践 共同决定的
 
 lvm2_member 不是一个真正的文件系统，你不能往里面直接存文件。
 它是一个分区类型标识（Signature），表示这个分区已经被 LVM (Logical Volume Manager) 接管，成为了一个 物理卷 (Physical Volume, PV)。
 已知sda3是lvm2_member类型,如果你用pvs或者pvdisplay查看sda3当前就是pv
+
+问
+pxe后重启bmc网页黑屏
+答
+1 pxe后重启bmc黑屏,systemcom.dat提示rootfs不存在
+2 无grub界面,挂iso后,sda2,sda1无法挂载且它俩的lsblk -f文件系统信息全部丢失
+3 dmesg中megaraid sas 0000:17:00.0: AER: can’t recover (no error_detected callback);转硬件
+------------------------------------
 
 
 
@@ -1409,7 +1417,7 @@ filter = [ "r|/dev/cdrom|" ]
 lvm vgchange -ay
     手动激活无效(但bios设置界面有磁盘),小系统ls /dev没有nvme盘也没有sdXX盘,没有盘(盘没有上报或者盘没有驱动)
     挂iso发现该机器的sda是能识别的,并且驱动是smartpqi
-    规避:小系统进入到相应的目录下面,insmod smartpqi.ko.XX
+    规避:小系统进入到相应的目录下面,insmod smartpqi.ko.xz(/lib/modules/5.10.0-XX/kernel/drivers/scsi/smartpqi/)
 
 
 lvm2 
@@ -1796,12 +1804,11 @@ dhcpServer返回ip并返回bootFile pxelinux.0   当 DHCP 服务器在启动响�
 
 
 rd.break2  断点2
-// 说多少遍了,人为加断点,末尾一定加上tty0,不加你可以人为信息都达到ttyS0里面去了,bmc网页卡住你甚至没有操作空间
-我试过了rd.break不写默认效果是mount,草ds乱说的
+// 说多少遍了,人为加断点,末尾一定加上tty0,不加你可以人为信息都打到ttyS0里面去了,bmc网页卡住你甚至没有操作空间
 // 逻辑卷不识别的时候,/dev/mapper/只剩个control,其他卷设备是空的                激活逻辑卷->挂卷->切根
+rd.break=mount // 可以认为/dev/mapper/rootfs已经挂载到/sysroot,它下面有内容;我试过了rd.break不写默认效果是mount,草ds乱说的
 rd.break=initqueue
 rd.break=pre-mount // /sysroot下面空的
-rd.break=mount // 可以认为/dev/mapper/rootfs已经挂载到/sysroot,它下面有内容
 场景:
 [ok]reached target switch root.
 starting switch root...
@@ -2264,7 +2271,7 @@ sort2
 sort | uniq -c
 // -t 指定字段分隔符 
    -k 指定第XX列,-k6 默认表示“从第 6 字段到行尾”，不是只比较第 6 字段。写成 -k6,6nr 更严谨
-   -n 按数字默认升序
+   -n 数字排序(默认升序)
    -r 降序
 sort -k6,6nr a.txt
 sort -t ':' -k3 -n /etc/passwd
