@@ -26,10 +26,10 @@ typedef long            ssize_t;
 
 
 ----------------------
-进程内存布局
+进程内存布局 内存模型
 来自于unix系统编程手册6.3
 ---high address
-    内核映射到进程虚拟内存,但程序无法访问
+    kernelSpace内核映射到进程虚拟内存,但程序无法访问
 ---
     argv,环境等?
 ---
@@ -43,7 +43,7 @@ typedef long            ssize_t;
 ---
     data段,存放已经初始化且初始化值为非零的全局变量（包括静态变量）      static变量不是在data段就是在bss段??
 ---
-    text段
+    text段(程序代码段)
 ---low address
 
 也有分为5个区的

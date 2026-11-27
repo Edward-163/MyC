@@ -59,12 +59,8 @@ BIOS boot completed.
 [SP BOOT] exit boot service 老是打印上面后就完全不打os时间戳了,bios哥们说是串口重定向没开->systemcom.dat就不打印os相关
 bios->支持spcr->开启
 mobaX或者xShell登录bmcIp(登录提示符是iBMC>)后敲命令    ipmcset2
-//  option
-    0 SYS COM 原来systemcom.dat名字由来在这
-    1 BMC COM
-    mode
-    0 sharedMode
-    1 privateMode
+//  option:        0 SYS COM 原来systemcom.dat名字由来在这;        1 BMC COM
+    mode:        0 sharedMode;        1 privateMode
 ipmcset -t sol -d activate -v <option> <mode>
 ipmcset -t sol -d activate -v 0 1
 
@@ -329,7 +325,8 @@ chage -l root // list account info
         Minimum number of days between password change		: 0
         Maximum number of days between password change		: 90
         Number of days of warning before password expires	: 7
-// -m set maximum number of days before password change to MAX_DAYS 设置密码expire时间
+// -M set maximum number of days before password change to MAX_DAYS 设置密码expire最大时间
+   -m 设置expire最小时间
 chage -M 90 root
 
 
@@ -338,6 +335,20 @@ chroot [新根目录] [要执行的程序] [程序的参数]
 chroot /sysroot // 有一次报错/bin/sh软链接不存在,一般它指向/bin/bash文件
 // 在新的根目录环境里，启动一个 Bash shell 让我用
 chroot /sysroot /bin/bash // 还是报错没有bash,从外面拷贝一份到内部:cp /bin/bash /sysroot/bin/
+问
+编译环境上传至/var/log后执行sh chroot.sh提示failed to run command ‘/bin/bash’: Permission denied
+chroot
+改变当前进程及其子进程看到的“根目录”。执行后，/ 不再指向宿主机的真实根，而是指向你指定的那个目录。这是一种隔离手段，常用于救援系统、构建环境、测试不同发行版。
+/var/log/patch_test/Euler_compile_env
+这是新的根目录。chroot 之后，这个目录就变成了 /。也就是说：
+宿主机上的 /var/log/patch_test/Euler_compile_env/bin/bash，在 chroot 内部看起来就是 /bin/bash
+宿主机上的 /var/log/patch_test/Euler_compile_env/etc/，在内部就是 /etc/
+/bin/bash
+这是 chroot 内部的路径，不是宿主机的路径。chroot 切换根目录后，系统会去新根下的 /bin/bash 找程序，也就是宿主机上的 /var/log/patch_test/Euler_compile_env/bin/bash。
+--login
+传给 bash 的参数，表示启动一个登录 shell
+答
+mount命令查看/var/log发现有noexec,也就是没有执行权限
 
 
 chmod22
@@ -949,6 +960,10 @@ iostat2
 iostat -txk 1 5 /dev/sda /dev/sdb // 1 每隔1s刷新一次    5 共刷新5次(不写,就一直刷)
 
 字段:
+w_await 单位ms  正常都是0.XXms
+    机械硬盘 (HDD)	持续 > 15 ~ 20 ms	显著超标，写操作已受到明显阻碍
+    SATA SSD	持续 > 5 ms	严重超标，延迟是正常水平的近10倍
+    NVMe SSD	持续 > 1 ms	极度异常，表明存在严重的排队或硬件问题
 rrqm/s：read requestMerged/sec   每秒有多少个"取件请求"被你合并处理了（比如把同一栋楼的5个取件合并成1趟）,通俗讲就是有没有小io合并成大io
    想象一下，一个应用程序需要读取磁盘上连续的几个数据块（例如，块 100, 101, 102, 103）。
    没有合并：I/O 调度器可能会收到4个独立的请求：
@@ -965,6 +980,7 @@ rKB/s      读带宽
 avgrq-sz   和/sys/block/sdb/queue/max_sector_kb有关联        https://bean-li.github.io/dive-into-iostat/
 avgqu-sz   待处理io队列大小,平均值越大,"排队的人越多",达到 5 或 10 以上，说明严重拥堵，几乎所有新请求一进来就被迫调用 blk_io_schedule 进入睡眠状态
 util       磁盘利用率,接近100可能是磁盘性能瓶颈,可能是cgroup里面blkio设限(转cgroup)
+
 
 
 
@@ -1411,7 +1427,8 @@ lvresize2 resize2fs2
 lvresize -L+9G /dev/mapper/rootfs
 lvresize -L-9M /dev/mapper/rootfs
 resize2fs /dev/mapper/rootfs
-    可能报错there are errors in the filesystem,so online resizing is not allowed
+    报错there are errors in the filesystem,so online resizing is not allowed
+    报错permission denied to resize filesystem,可能原因:message提示there are errors in filesystem,so online resizing is not allowed
 
 
 md5sum2 
@@ -2246,10 +2263,12 @@ sort2
 // 通常配合uniq去重统计使用,-c统计个数,作为结果第一列
 sort | uniq -c
 // -t 指定字段分隔符 
-   -k 指定第三列排序(字典序?短,小,升序,平时使用总是按数字排序,所以-n少不了的) 
+   -k 指定第XX列,-k6 默认表示“从第 6 字段到行尾”，不是只比较第 6 字段。写成 -k6,6nr 更严谨
    -n 按数字默认升序
    -r 降序
-sort -t ':' -k 3 -n /etc/passwd
+sort -k6,6nr a.txt
+sort -t ':' -k3 -n /etc/passwd
+
 
 
 source2 

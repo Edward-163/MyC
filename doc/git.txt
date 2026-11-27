@@ -93,12 +93,10 @@ git cherry-pick commitA^..commitB
 
 
 // -n dry run 演戏,排练
-git clear -n
-// 删除untrack文件或者目录
-git clear -f
-git clear -d
-git clean XXXdir -n // -n dryRun
-git clean XXXdir -f
+   -f --force
+git clean -n
+git clean -f // 删除untrack文件或者目录
+git clean XXXdir -d
 
 
 clone2    最后可以指定目录名
