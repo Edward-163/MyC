@@ -173,7 +173,8 @@ time echo "scale=2000;4*a(1)" |bc -l  // 用于简易测试环境cpu性能??\
 场景举例:systemctl cat sshd能看到ExecStart=XX ,可以把XX换成/bin/true,于是这个服务就变成了大事啥不干,光返回1
 
 
-bios22 e820表2 x86独有,arm没有这表
+bios22
+e820表2 x86独有,arm没有这表
 可用内存（Usable RAM）：操作系统可以自由分配使用的普通内存。
 保留内存（Reserved）：这部分地址空间已被硬件设备"征用"，操作系统不能将其当作普通内存分配
 [ 0.000000] BIOS-e820: [mem 0x0000000000000000-0x000000000009ffff] usable
@@ -202,7 +203,7 @@ blkid /dev/sda // 以sda为例,常见叫法 磁盘设备 或者 分区
 blkid -s PARTUUID卡住,正常不卡住输出如下
 /dev/sda3: PARTUUID="b3c1d6d2-a9dc-4915-96bb-a8e4ce615b0e"
 答
-查看此进程的fd,发现其中一行打印如下
+查看/proc/pidXX/fd,发现其中一行打印如下
 4 -> /sys/devices/pci000:3a/0000:3a:01.0/usb1/1-2/1-1:1.0/host1/target1:0:0/1:0:0:0/block/sr0
 并且dmesg中存在sr0 报错io err
 规避
@@ -276,7 +277,8 @@ cat /proc/pidXX/cgroup
     system.slice 系统服务slice
     user.slice 用户会话slice
     machine.slice：管理容器和虚拟机;当然你也可以自己创建
-    /sys/fs/cgroup // 大目录固定的
+
+/sys/fs/cgroup // 大目录固定的
     小目录举例,如cpu,memory
     /sys/fs/cgroup/cpuset/
     memory.usage_in_bytes 当前已用内存(曾经有一次echo 3 > /proc/sys/vm/drop_caches后,某cgroup的该值与top中某进程的res值接近)
@@ -520,6 +522,11 @@ insmod opt/uvp/modules/megaraid_sas/megaraid_sas.ko
 sh /usr/Euler/project/init/LinuxSetup.sh
 
 
+// bmc网页光驱图标->本地文件->上传XX.img
+dd if=/dev/sr0 of=/mnt/hyj/XX.img  // 不要dd,会导致.img的md5变化
+mount /dev/sr0 of=/tmp/hyj/
+cp /tmp/hyj/initramfs-XX /mnt/hyj/
+----------------
 dd2
 // /dev/zero  /dev/null 在上面
 dd if=/dev/zero of=/mnt/test bs=1M count=10 oflag=direct
@@ -852,12 +859,13 @@ grep22  egrep2
 # error FIPS is disabled.
 #endif
 // -r 递归目录(grep最后可以接单个文件,多个文件,或者目录配合-r) 当前目录下有很多补丁,从补丁从查找谁用到openssl_fips这个宏,并且把ifdef给排除掉,最后一个grep仅仅是为了颜色高亮,因为第二个grep -v会把高亮抹掉
-   -n 行号 
+   -a --text Process a binary file as if it were text; this is equivalent to the --binary-files=text option
+   -m 最大匹配行数
+   -n 行号
    -w 单词匹配
    --include=*.log 只在*.log里面搜索
    -E 拓展表达式  egrep相当于grep -E
-   -v 反向查找
-   -m 最大匹配行数
+   -v 小v反向查找
    -A3     // 多展示后面3行
    -B3     // 多展示前面3行
    -C3     // 多展示后面前后各3行
@@ -871,7 +879,12 @@ netstat -tunlp 49208
 sysctl -a | grep ip_local_reserved_ports // -a 显示所有的系统参数
 ip a  // Linux系统中用于查看IP地址信息的命令
 
-
+问
+    grep -n ^kvmtop /var/log/kvmtop.log |tail -1  返回binary file /var/log/kvmtop.log matches并没有返回kvmtop过滤行内容
+答
+    当文本文件中被异常写入了^@或者NUL字符,    grep会把文本当成binaryFile,    而不是输出过滤内容,所以建议grep添加-a
+    vim这么搜索   \%d0 匹配十进制 0（即 NUL）;    \%x00 匹配十六进制 0;    \%o000 匹配八进制 0
+----------------------
 groups22
 // 不指定用户,就是查询当前用户的属组
 groups fsp
@@ -960,7 +973,7 @@ iostat2
 iostat -txk 1 5 /dev/sda /dev/sdb // 1 每隔1s刷新一次    5 共刷新5次(不写,就一直刷)
 
 字段:
-w_await 单位ms  正常都是0.XXms
+w_await 通常0.XXms
     机械硬盘 (HDD)	持续 > 15 ~ 20 ms	显著超标，写操作已受到明显阻碍
     SATA SSD	持续 > 5 ms	严重超标，延迟是正常水平的近10倍
     NVMe SSD	持续 > 1 ms	极度异常，表明存在严重的排队或硬件问题
@@ -1250,10 +1263,6 @@ losetup /dev/loop0   /opt/XXX/image/instance/disk.eph0
 kpartx -av /dev/loop0
 
 
-lun2
-Logical Unit Number（逻辑单元号）
-存储管理员在存储设备上，将多块物理硬盘组合成RAID组来提升性能或可靠性。然后，从这个大的存储池中，划分出不同大小的逻辑存储单元，每一个单元就是一个LUN。
-服务器上的HBA卡（主机总线适配器）通过网络（如光纤通道SAN或IP网络）发现这些LUN，并将其识别为一块本地硬盘，操作系统随后可以对其进行分区、格式化和使用
 
 
 ls2 
@@ -1376,7 +1385,7 @@ lsscsi2
 lsscsi -g
     scsi设备地址  设备类型   厂商     型号              固件版本  块设备      scsi通用设备
     [0:0:0:0]    disk      ATA      ST1000DM010-2EP1  CC43     /dev/sda   /dev/sg1
-    [Host:Channel:Target:Lun]  H(Host) 就是指该设备连接在哪个主机控制器(主机适配器HostBusAdaptor:)上
+    [Host:Channel:Target:Lun]  H(Host) 就是指该设备连接在哪个主机控制器(主机适配器HostBusAdaptor:)上                     四元组
        块设备:直接存取数据,像餐厅点菜 块设备（Block Device）是一种以固定大小的数据块（如512字节或4KB）为单位进行读写的设备，例如硬盘驱动器（HDD）、固态驱动器（SSD）、U盘等。/dev/sda是系统中第一块SCSI或SATA类型磁盘的块设备文件
        scsi通用设备:发送底层scsi命令,像进厨房对厨师下特殊命令,例如sg_format /dev/sg0,功能强大但是危险
        /dev/sda是给文件系统和常规存储工具用的“标准接口”，而 /dev/sg1是给工程师和诊断工具用的“底层调试接口”
@@ -1523,10 +1532,32 @@ softirqs->net_rx->interrupts->我暂时仅关注cpu0->发现中断345号增长�
 ----------------------------
 multipath2 
 // -f 您想要删除的特定多路径设备名,有"刷新"or"强制删除"的意思
+   -r reload重新扫盘
 multipath -f 多路径盘uuid
 multipath -ll   |grep 3688860300000114e34a28bd765ec26b6
     3688860300000114e34a28bd765ec26b6 dm-40 DeepSeek,VBS fileIO
+multipath -r
 
+lun2
+Logical Unit Number（逻辑单元号）
+存储管理员在存储设备上，将多块物理硬盘组合成RAID组来提升性能或可靠性。然后，从这个大的存储池中，划分出不同大小的逻辑存储单元，每一个单元就是一个LUN。
+服务器上的HBA卡（主机总线适配器）通过网络（如光纤通道SAN或IP网络）发现这些LUN，并将其识别为一块本地硬盘，操作系统随后可以对其进行分区、格式化和使用
+
+存储阵列想成一座大仓库，LUN 就是仓库里分配给服务器使用的一个“房间”或“柜子
+多路径是什么？
+    服务器到同一个柜子，可能有好几条路：比如两张网卡、两台交换机、两个存储控制器。每条路都能到同一个柜子
+UUID 可以理解成柜子自己的身份证号。不管从哪条路走过去，同一个柜子的身份证号应该是一样的
+
+sd 19:0:0:1: Warning! Received an indication that the LUN assignments on this target have changed. The Linux SCSI layer does not automatical
+    存储那边通知服务器：“柜子的编号/分配关系变了
+device-mapper: multipath: md_uuid != pgpath_uuid, md_uuid:mpath-36888603000000072000846e123165308, pgpath_uuid:naa.688860300000006f000846e123165308
+    多路径软件手里有一张名单，写着：“这个合并设备应该对应身份证 mpath-3688... 的柜子。”
+    但某条路径跑过来说：“我这边看到的柜子身份证是 naa.6888...。”
+device-mapper: table: 253:12: multipath: uuid of pgpaths mismatch
+device-mapper: ioctl: error adding target to table
+
+
+dm-XX的X是随机分配的,不可提前感知,但是聚合盘的uuid是可以提前感知
 
 ------------------------------------
 netstat22  ss22
@@ -1714,13 +1745,12 @@ perf record -F 99 -ga -- sleep 30 -C 0-6  // 指定核范围抓
 
 // -i 指定inputFile                       shift+展开或者收缩
    --no-ch 只显示函数自身开销,
-perf report -i perf.data
-perf report --no-ch
-特性	      perf report (默认)	perf report --no-ch
-显示子函数开销	✅ 是	            ❌ 否
-层次结构	      ✅ 有	            ❌ 平铺列表
-函数开销计算	包含子函数开销	只计算自身开销
-适合场景	   分析调用关系	找热点函数自身开销
+perf report -i perf.data --no-ch
+    特性	      perf report (默认)  	perf report --no-ch
+    显示子函数开销	✅ 是	            ❌ 否
+    层次结构	      ✅ 有	            ❌ 平铺列表
+    函数开销计算	包含子函数开销	只计算自身开销
+    适合场景	   分析调用关系	找热点函数自身开销
 
 perf top -g -C 0,2-4,6
 // 输出结果里idle可以忽略跳过,主要关注快慢节点上的区别 do_syscall,exc_page_fault
@@ -1757,7 +1787,7 @@ printf ":set nu hls cursorline\n" >> ~/.vimrc
 
 ----------------------------------
 proc2
-/proc/XX/status 输出中
+/proc/pidXX/status 输出中
 Uid:    1000    1000    1000    1000
 Gid:    1000    1000    1000    1000
 第1个	实际用户ID	RUID (Real UID)	最初运行该进程的用户 ID（即登录用户的 ID），通常不可改变，用于标识“谁”启动了进程
@@ -2533,14 +2563,15 @@ tar -zxvf  XXX.tar.gz  -C  ./
 taskset2 
 // -c, --cpu-list          display and specify cpus in list format
    -p --pid
-taskset -c 1,3,5-7 /home/a.sh
-taskset -p $$
-    pid 985863's current affinity mask: ffffffffffffffff
 taskset -cp 3960447 // 展示qemuPid的进程绑核
    pid 3960447's current affinity list: 40-47
 taskset -cp 0,3  1393 // 当然也可以指定进程绑核范围
    pid 1393's current affinity list: 0,4
    pid 1393's new affinity list: 0,3
+
+taskset -c 1,3,5-7 /home/a.sh
+taskset -p $$
+    pid 985863's current affinity mask: ffffffffffffffff
 // 常见报错,绑核失败,
 taskset -cp 40  11940
    pid 11940's current affinity list: 0-11,28-39
@@ -2564,6 +2595,7 @@ type取值         host 127.0.0.1
    -e  显示数据链路层信息。默认情况下 tcpdump 不会显示数据链路层信息，使用 -e 选项可以显示源和目的 MAC 地址，以及 VLAN tag 信息
    -i 指定interface, -i any就是指定所有网口(物理网卡可能有多个网口,例如eth2)
    -w 指定输出文件
+   -r XX.cap 指定read
    [src/dst] host 192.XX 感觉host+ip固定写法吧,host不关心src/dst之类的
 tcpdump -vvv -i any -w /home/a.pcap  host 192.168.0.1 and port 443 
 tcpdump -i trunk0 -nne 
@@ -2601,10 +2633,10 @@ top22
    按c  显示完整cmd
    按E  切换K M G T // 注意 Mem前有单位变化,单位过小会导致某值末尾+现象(仅仅是数字太大又展示不全,所以展示加号)    XXX+ total,     XXX+ free,     XXX+ buff 
    按f  自定义top展示字段    
-   按M  内存使用率排序,效果: 按RES列(进程使用物理内存==resident内存 kB)降序
-   按P  根据cpu排序 
+   大M  内存使用率排序,效果: 按RES列(进程使用物理内存==resident内存 kB)降序
+   大P  根据cpu排序
 top -M
-
+----------------------------
 hi
     hardIrq硬中断
 si
@@ -2684,7 +2716,8 @@ login.def中umask是否影响创建用户时,用户家目录下所有子目录�
 否
 
 
-umount2 
+umount2
+一定不要在目录X内解挂目录X
 // -l --lazy detach the filesystem now, and cleanup all later
    系统会立即断开挂载点的目录树，但实际的文件系统卸载会延迟到所有相关进程结束访问后再完成。这允许你卸载一个“繁忙”的文件系统，而无需先终止所有占用它的进程。
    典型使用场景：
@@ -2947,3 +2980,17 @@ zgrep -an "TLS handshake" ./logdump*
 & 表示任务后台执行，与nohup命令功能差不多。   通常放在命令的末尾
 && 表示前一条命令执行成功时，才执行后一条命令。
 || 表示上一条命令执行失败后，才执行下一条命令。
+
+
+识别不到盘2
+1 最开始pxe提示格式化错误,转硬件侧帮忙格式化
+2 格式化后仍卡住,进bios没看到系统盘,找bios哥们咨询说系统盘擦盘后不显示系统盘euleros是正常现象
+附:bios->advanced->cpu1pciePortXX->linkUp
+bios哥们说擦盘之后,系统盘euleros没了,相应的euleros(exit tab->load defaults与uefi pxev4 macXX之间)也会消失
+但是没系统盘,重启默认走pxe哇
+3 再次重启走pxe流程正常.   并没有做多余的规避动作.
+
+----------------------------
+cpufreq2 目录不一定有,
+/sys/devices/system/cpu/cpuXX/cpufreq/scaling_driver // 查看cpu驱动,
+/sys/devices/system/cpu/cpuXX/cpufreq/cpuinfo_cur_freq // ds说若不支持调频,则此目录无
