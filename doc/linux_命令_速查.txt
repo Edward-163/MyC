@@ -657,7 +657,7 @@ echo22  默认末尾加换行
    -e 启动转义字符解释,默认禁用
 echo -n "末尾不自动加换行,本str会直接输出在右侧"
 
-
+--------------------
 efibootmgr22
 // -v verbose
    -b XX 指定XX引导项
@@ -665,6 +665,7 @@ efibootmgr22
 efibootmgr
     Boot0001* Ubuntu	HD(1,GPT,c8a6b7c4-3e2f-4d5a-9b1c-8f7e6d5c4b3a,0x82800,0x100000)/File(\EFI\UBUNTU\SHIMX64.EFI)
     想知道启动项在哪个盘上?blkid |grep 上述小写uuid
+
 efibootmgr -b 0001 -B // 删除0001引导项
 // -c | --create         create new variable bootnum and add to bootorder
    -d | --disk disk       (defaults to /dev/sda) containing loader
@@ -673,8 +674,9 @@ efibootmgr -b 0001 -B // 删除0001引导项
    -L | --label label     Boot manager display label (defaults to "Linux")
    -l | --loader name     (defaults to "\EFI\os\grub.efi")
 efibootmgr -c -d /dev/sdb -p 1 -w -L 'BOOTXXX' -l /EFI/os/sshimaa64.efi
+    作用是：在 UEFI 固件 NVRAM 中新增一条启动项，让固件以后可以启动 /dev/sdb 第 1 个分区上的 /EFI/os/sshimaa64.efi
 
-
+--------------------
 /etc/pam.d/     Pluggable Authentication Modules  
 举例bmc界面登录,输完账号不能输入密码,直接login incorrect,无奈的办法就是对比异常/正常的/etc/pam.d内文件,有差异就替换吧
 // 比如sshd内容第一行
@@ -1533,9 +1535,9 @@ softirqs->net_rx->interrupts->我暂时仅关注cpu0->发现中断345号增长�
 multipath2 
 // -f 您想要删除的特定多路径设备名,有"刷新"or"强制删除"的意思
    -r reload重新扫盘
-multipath -f 多路径盘uuid
 multipath -ll   |grep 3688860300000114e34a28bd765ec26b6
     3688860300000114e34a28bd765ec26b6 dm-40 DeepSeek,VBS fileIO
+multipath -f 多路径盘uuid
 multipath -r
 
 lun2
@@ -1830,9 +1832,20 @@ dhcpServer返回ip并返回bootFile pxelinux.0   当 DHCP 服务器在启动响�
 根据pxelinux.cfg配置文件,去tftpServer上下载内核文件,initramfs
 安装流程
 
+----------------
+qemu-img
+问:window虚拟机扩容
+    老版本不一定支持qemu-img resize XX.img +XXG,
+答
+    换成dd if=/dev/zero bs=1M count=20480 >> disk.img，然后虚拟机内扩展卷可以
+    diskpart
+    list volume
+    select volume 系统卷id
+    extend
 
 
 
+---------------------
 rd.break2  断点2
 // 说多少遍了,人为加断点,末尾一定加上tty0,不加你可以人为信息都打到ttyS0里面去了,bmc网页卡住你甚至没有操作空间
 // 逻辑卷不识别的时候,/dev/mapper/只剩个control,其他卷设备是空的                激活逻辑卷->挂卷->切根
@@ -2509,7 +2522,7 @@ PXE启动时：
    安装程序把 /sysroot 里的文件"装修"到目标磁盘（毛坯房）。
    完成后，/sysroot 会被卸载，最终系统从磁盘上的 / 启动。
 
-
+-------------------------------------
 systemctl22
 systemctl status hkids
    hkids.service - hkids deamon server
@@ -2536,7 +2549,10 @@ systemd-analyze set-log-level debug
 systemd-analyze set-log-level info
 systemd-analyze blame // 展示各阶段耗时
 
+systemctl list-timers
+用来列出 systemd 的定时器单元（timer units），相当于查看“systemd 版的 cron 任务”什么时候会触发
 
+------------------------
 tail2 
 tail -f message |grep sshd
 cat XX.txt |tail -9
@@ -2775,7 +2791,13 @@ secure22
 /var/log/secure
 密码的改动会被记录,如 password changed for XXX
 
-
+---------
+virsh2
+virsh create hyj.xml
+约等于下面两步
+virsh define XXX.xml                                                  附:virsh undefine XXX.xml
+virsh start 虚拟机xml中自定义的名字
+------------------
 // 常常通过ssh从首节点跳转到其他节点,其他节点过一会会自动退出,但自己又不是守在屏幕前,所以不清楚是目前首节点还是其他节点
 who
 
