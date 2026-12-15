@@ -3,7 +3,7 @@ legacyBios|uefi|mbr(dos)|gpt|grub|kernel|initrd|rootfs|init|systemd  例fdisk -l
    mbr(旧),gpt(新)是两种不同硬盘分区方案
 
 legacyBios
-    "老管家"(老技术快淘汰了) 上电后运行的第一个程序,保存在bios芯片中,它会去引导bootloader,检查硬件等,现实中bios是一种固化在主板上的固件,通常有芯片存储
+    "老管家"(快淘汰了) 上电后运行的第一个程序,保存在bios芯片中,它会去引导bootloader,检查硬件等,现实中bios是一种固化在主板上的固件,通常有芯片存储
     做什么?开机自检->初始化硬件->寻找系统->交接控制权       可能会被uefi取代"智能管家"
 uefi22
     UEFI时代，启动信息不再存储在硬盘的 MBR（主引导记录），而是存储在主板上的 NVRAM（非易失性随机存取存储器）芯片里
@@ -12,22 +12,39 @@ uefi22
     /boot/grub2/grub.cfg                            legacyBios
     /boot/efi/EFI/XXX/grub.cfg                             uefi
 
-bootloader引导程序  例:grub就是其中之一
-计算机上电后最先运行的、用于加载操作系统内核的小程序。它告诉计算机去哪里找操作系统，并把操作系统从硬盘搬到内存中运行
-   grub加载vmlinuz(被压缩的内核文件)            bootloader加载(/boot/vmlinuz-5.10.XX.x86_64包含内核启动代码和必要的驱动)到内存中,内核解压自己并启动
-      解压vmlinuz到随意目录
-内核解压initramfs(临时根文件系统)   /boot/initramfs-XXX.x86_64.img,包含linux系统所需驱动和必要文件到内存中(举例 帮内核加载硬件驱动)，并执行其中的 /init 脚本,它解压后目录结构与ls /类似
-   执行init进程           第一个进程(举例systemd),读取/etc/inittab配置,启动其他进程
-      后续会运行dracut-cmdline等dracut子命令
-      解压看到? init -> usr/lib/systemd/systemd     正常大系统:/sbin/init->/sbin/lib/systemd/systemd,注意它pid=1
-      lsinitrd initramfs-5.10.0-XX.aarch64.img |grep dracut-cmdline
+bootloader引导程序  例:grub就是其中之一.  上电后最先运行的、用于加载操作系统内核的小程序。它告诉计算机去哪里找操作系统，并把操作系统从硬盘搬到内存中运行
+    grub加载vmlinuz(被压缩的内核文件)
+        bootloader加载(/boot/vmlinuz-5.10.XX.x86包含内核启动代码和必要的驱动)到内存中,内核解压自己并启动
+    内核解压initramfs(临时根文件系统)   /boot/initramfs-XXX.x86.img,包含linux所需驱动和必要文件到内存中(举例 帮内核加载硬件驱动)，并执行其中的 /init 脚本,它解压后目录结构与ls /类似
+       执行init进程           第一个进程(举例systemd),读取/etc/inittab配置,启动其他进程
+          后续会运行dracut-cmdline等dracut子命令
+          解压看到? init -> usr/lib/systemd/systemd     正常大系统:/sbin/init->/sbin/lib/systemd/systemd,注意它pid=1
+          lsinitrd initramfs-5.10.0-XX.aarch64.img |grep dracut-cmdline
+
 切根               init完成初始化工作后,内核卸载initrd临时系统,切根到你平时常见/下面(无论是大伟博客还是宏涛给的journal.log都是先启动systemd,很后面才切根swicthRoot)
    在新的根文件系统上执行真正的初始化进程（如 /sbin/init，现在通常是 systemd），其进程号（PID）为1。此后，systemd将负责启动所有剩余的系统服务
 
 ------------------------------
-第一内核 主内核
-第二内核 主内核crash时候启用,cmdline中crashkernel=256M 就是预留给第二内核使用的
-        配置文件应该是/etc/kdump.conf里面path配置哪里,crash2日志就输出到哪里
+第一内核
+第二内核  /boot/initramfs-XXdump.img
+    主内核crash时候启用,cmdline中crashkernel=256M 就是预留给第二内核使用的
+    配置文件应该是/etc/kdump.conf里面path配置哪里,crash2日志就输出到哪里
+
+Linux 的 kdump 机制会在系统内核崩溃时，用 kexec 快速启动一个“捕获内核”（crash kernel），由它把崩溃前的内存内容保存成 vmcore 文件，方便后续分析。
+initramfs-XXdump.img 就是这个捕获内核启动时用的临时根文件系统，里面通常包含：
+    makedumpfile 等转储工具
+    磁盘/网络/文件系统驱动
+    挂载转储目标（本地盘、NFS、SSH 等）所需的脚本和工具
+    kdump 配置相关逻辑
+
+举例
+第一内核callTrace,
+[2473844.241925][  C216] Unable to handle kernel paging request at virtual address 00000000003d11f8
+
+[2473861.187636][  C222] ITS: its_configure_sgi failed
+// 然后无缝拉起第二内核,因为无缝,所以没有bios自检,所以下面不是重启
+[    0.000000][    T0] Booting Linux on physical CPU 0x0900030300 [0x480fd030]
+// 然后cmdline没有配置第二内核预留以及第二内核拉起时候报hardware err,第二内核拉起时候oom,拉起失败,所以收集crash失败
 
 --------------------------------
 启动参数
@@ -213,37 +230,45 @@ eject /dev/sr0      // 弹出光驱
 blktrace22
 // -d dev
    -w Stop after defined time, in seconds
-   报错FAILED to start thread on CPU 0: 22/Invalid argument,因为当前进程被加到cpuset的cgroup子系统里面了，被限制了只能访问部分cpu
-   解决:echo $$ >> /sys/fs/cgroup/cpuset/cgroup.procs                                                     转cgroup章节
 blktrace -d /dev/sda3  -w33
+问
+    FAILED to start thread on CPU 0: 22/Invalid argument
+答
+    因为当前进程的cgroup(cat /proc/$$/cgroup,查看cpuset:/XX)，再查看cat /sys/fs/cgroup/cpuset/XX/cpuset.cpus的输出,被限制了只能访问部分cpu
+    启动blktrace时，会给每个CPU都起一个线程并绑核抓取IO轨迹信息。由于当前的cgroup资源限制。导致部分线程绑核失败直接退出
+    规避echo $$ >> /sys/fs/cgroup/cpuset/cgroup.procs                                                     转cgroup章节
+
 // -i inputFile
    -d dump-binaryFile
-blkparse -i sda3 -d sda3dump.bin
-btt -i sda3dump.bin > sda3.log // 蔡俊杰:正常来说就应该d2c高,正常需要看blktrace的avg(单位秒)和max
+blkparse -i sda3 -d sda3.dump
+
+btt -i sda3.dump > sda3.log // 蔡俊杰:正常来说就应该d2c高,正常需要看blktrace的avg(单位秒)和max
     ALL  MIN           AVG                 MAX                 N
     Q2Q  0.000001500   0.244555772(244ms)  4.985332850         386   共386个请求(两个io间隔时间)
-    Q2G  0.000000730   0.000047734         0.006542980         156
-    G2I  0.000004060   0.000036119         0.000097100         118
+    Q2G  0.000000730   0.000047734         0.006542980         156   bio 入块层到拿到 request
+    G2I  0.000004060   0.000036119         0.000097100         118   拿到 request 到插入调度队列
     Q2M  0.000000400   0.000000867         0.000003550         231
-    I2D  0.000003380   0.000019430         0.000041450         120
+    I2D  0.000003380   0.000019430         0.000041450         120   插入队列到下发驱动
     M2D  0.000011820   0.000029214         0.000087970         228
-    D2C  0.000190170   0.002012626         0.007984870         386   驱动程序处理io请求到完成的时间,它占比大就是硬件消耗,占比小就是花在排队or调度上
+    D2C  0.000190170   0.002012626         0.007984870         386   驱动程序处理io请求到完成的时间,它占比大怪硬件消耗,占比小就是花在排队or调度上
     Q2C  0.000348400   0.002078108         0.007998110         387   io进入队列到完成的"总体时间",相当于iostat的await
     应用发起I/O请求
         ↓
     [Q2Q] ← 与前一个请求的间隔
         ↓
-    进入块层队列
-    [Q2G] 队列等待
-    [G2I] 通用块层处理
-    [I2D] I/O调度器处理
+    [Q2G] Q:bio进入块层队列  G:getRequest分配/获取request     附:bio是块层偏上概念,request是块层偏下概念,一个request包含1或多个bio
+    [G2I] I:插入调度队列
+    [I2D] 下发给驱动
     [Q2M] 可能合并请求
     [M2D] 合并后处理
-    [D2C] 设备驱动+硬件处理 ← 最耗时阶段
-    完成
+    [D2C] C:complete 设备驱动+硬件处理 ← 最耗时阶段
+        ↓
     [Q2C] 总耗时
 
+cat /sys/block/sda/queue/scheduler
+cat /sys/block/nvme0/queue/scheduler
 
+--------------------
 capability2 
 https://www.cnblogs.com/sparkdev/p/11417781.html
 从内核 2.2 开始，Linux 将传统上与超级用户 root 关联的特权划分为不同的单元，称为 capabilites。Capabilites 作为线程(Linux 并不真正区分进程和线程)的属性存在，每个单元可以独立启用和禁用。如此一来，权限检查的过程就变成了：
@@ -733,8 +758,10 @@ ethtool2 eth2
 ethtool -i eth0
 ethtool -P eth0 
 
+字段
+    rx_out_of_buffer    接受队列无足够软件buffer而丢弃的报文次数,         硬件在入队列发现队列已满,说明软件没有及时从队列中取走报文
 
-
+----------------------
 // export命令声明了将由子进程所继承的一个或多个变量。这些变量被导出后，当前shell脚本所执行的任何应用程序都会获得这个变量。
 // 在 shell 中执行程序时，shell 会提供一组环境变量。export 可新增，修改或删除环境变量，供后续执行的程序使用。export 的效力仅限于该次登陆操作。
 linux配置path,全用户有效,举例:配置rust的path
